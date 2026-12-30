@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scheduler</title>
+<script id="sdk" async src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<style>
+  :root{
+    --bg:var(--tg-theme-bg-color,#fff); --sec:var(--tg-theme-secondary-bg-color,#f1f3f5);
+    --tx:var(--tg-theme-text-color,#111); --hint:var(--tg-theme-hint-color,#8a8f98);
+    --btn:var(--tg-theme-button-color,#2481cc); --btntx:var(--tg-theme-button-text-color,#fff);
+    --err:#e5484d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:16px 16px 100px;background:var(--sec);color:var(--tx);
+       font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  h1{font-size:20px;margin:4px 0 2px}
+  .sub{color:var(--hint);font-size:13px;margin-bottom:14px}
+  .card{background:var(--bg);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);margin:0 0 10px;font-weight:600;
+           display:flex;justify-content:space-between;align-items:center}
+  .row{display:flex;gap:10px}
+  .row>label{flex:1;font-size:12px;color:var(--hint)}
+  input[type=date],input[type=time],input[type=number]{
+    width:100%;margin-top:4px;padding:11px 10px;font-size:16px;border:1px solid transparent;border-radius:10px;
+    background:var(--sec);color:var(--tx);min-height:44px}
+  input:focus{outline:2px solid var(--btn)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .chip{padding:8px 13px;border-radius:20px;background:var(--sec);font-size:14px;border:0;color:var(--tx);cursor:pointer}
+  .chip.on{background:var(--btn);color:var(--btntx)}
+  .sw{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:15px}
+  .sw input{width:44px;height:26px;accent-color:var(--btn)}
+  .link{background:none;border:0;color:var(--btn);font-size:14px;padding:6px 0;cursor:pointer;text-transform:none;letter-spacing:0;font-weight:500}
+  .btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btntx);font-size:16px;font-weight:600;margin-top:12px}
+  .btn:disabled{opacity:.5}
+  .btn.red{background:var(--err);color:#fff}
+  .btn.ghost{background:var(--sec);color:var(--tx)}
+  #sum{font-size:14px;margin-bottom:8px}
+  .plist{margin:0;padding:0;list-style:none}
+  .plist li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--sec);font-size:14px}
+  .plist li:last-child{border:0} .plist b{color:var(--hint);font-weight:500}
+  #err{color:var(--err);font-size:14px;min-height:20px;margin:4px 2px}
+  #toast{color:#1a9b4b;font-size:14px;margin:0 2px 10px;font-weight:600}
+  .item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--sec)}
+  .item:last-child{border:0}
+  .item input{width:22px;height:22px;accent-color:var(--btn);flex:none}
+  .item .main{flex:1;min-width:0}
+  .item .t{font-size:15px;font-weight:600} .item .l{font-size:13px;color:var(--hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .ed{border:0;background:var(--sec);color:var(--tx);border-radius:8px;padding:8px 12px;font-size:14px}
+  .item .cd{font-size:13px;font-weight:700;color:var(--btn);font-variant-numeric:tabular-nums;margin-top:2px}
+  .item .cd.soon{color:#e5484d}
+  .empty{color:var(--hint);text-align:center;padding:18px 0;font-size:14px}
+  #bar{display:none;position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);box-shadow:0 -2px 12px rgba(0,0,0,.12)}
+  #bar .btn{margin:0}
+  #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:flex-end;z-index:5}
+  #modal .sheet{background:var(--bg);width:100%;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .hide{display:none!important}
+  [hidden]{display:none!important} body{max-width:600px;margin:auto}
+  .row>label{min-width:0} input{min-width:0;max-width:100%}
+  #launch{margin-top:8vh;padding:22px;border-radius:20px}
+  #launch h1{font-size:21px;line-height:1.25;margin:10px 0}
+  #launch p{font-size:15px;margin:10px 0;line-height:1.55}
+  #launch small{color:var(--btn);font-size:12px;font-weight:700;letter-spacing:1.3px}
+  #help p{background:var(--sec);border-radius:12px;padding:12px}
+  #backChat,.quick{background:var(--sec);color:var(--tx)}
+  .quick{border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:600;flex:1}
+  input[type=date],input[type=time]{padding:10px 5px;font-family:inherit;font-size:15px}
+  @media(max-width:340px){.row:has(input[type=date]){flex-wrap:wrap}.row>label:has(input[type=date]){flex-basis:100%}.quick{padding:10px 6px}}
+  .quick:active{background:var(--btn);color:var(--btntx)}
+  button{touch-action:manipulation;cursor:pointer}
+  .card{box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:var(--tg-theme-bg-color,#202b39);--sec:var(--tg-theme-secondary-bg-color,#121c26);--tx:var(--tg-theme-text-color,#f3f6fb);--hint:var(--tg-theme-hint-color,#a4b6c8)}}
+</style>
+</head>
+<body>
+  <section id="launch" class="card" role="status" aria-live="polite">
+    <small>SCHEDULE MASTER</small>
+    <h1 id="statusTitle">Connecting to Telegram…</h1>
+    <p id="status">Checking your session</p>
+    <div id="help" hidden><p>Tap <b>Schedule in chat</b> under your post, or <b>View in chat</b> in Scheduler to manage pending posts.</p></div>
+    <button id="retry" class="btn" hidden>Try again</button>
+    <button id="backChat" class="btn">Back to chat</button>
+  </section>
+  <main id="content" hidden>
+  <h1 id="h1">Scheduler</h1>
+  <div class="sub" id="tz"></div>
+  <div id="toast" class="hide"></div>
+
+  <!-- NEW SCHEDULE (only when opened from a fresh selection) -->
+  <div id="newBox" class="hide">
+    <div class="card">
+      <h2 id="newTitle">New schedule</h2>
+      <div class="row" style="margin-bottom:12px">
+        <button class="quick" data-after="10">+10 min</button>
+        <button class="quick" data-after="30">+30 min</button>
+        <button class="quick" data-after="60">+1 hr</button>
+      </div>
+      <div class="row">
+        <label>Date<input type="date" id="d"></label>
+        <label>Time<input type="time" id="tm"></label>
+      </div>
+    </div>
+
+    <div class="card" id="gapCard">
+      <h2>Gap between posts</h2>
+      <div class="chips" id="chips">
+        <button class="chip" data-m="15">15 min</button><button class="chip" data-m="30">30 min</button>
+        <button class="chip" data-m="60">1 hr</button><button class="chip" data-m="120">2 hr</button>
+        <button class="chip" data-m="360">6 hr</button><button class="chip" data-m="720">12 hr</button>
+        <button class="chip" data-m="1440">1 day</button>
+      </div>
+      <div class="row" id="fixed">
+        <label>Hours<input type="number" id="gh" min="0" max="168" inputmode="numeric"></label>
+        <label>Minutes<input type="number" id="gm" min="0" max="59" inputmode="numeric"></label>
+      </div>
+      <div class="sw"><span>Random gap</span><input type="checkbox" id="rnd"></div>
+      <div id="rndBox" class="hide">
+        <div class="row" style="margin-top:10px">
+          <label>Min (minutes)<input type="number" id="rmin" min="1" value="20" inputmode="numeric"></label>
+          <label>Max (minutes)<input type="number" id="rmax" min="1" value="60" inputmode="numeric"></label>
+        </div>
+        <button class="link" id="shuf">🔀 Shuffle again</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Preview</h2>
+      <div id="sum"></div>
+      <ul class="plist" id="plist"></ul>
+      <div id="err" role="alert"></div>
+      <button class="btn" id="go">Schedule</button>
+    </div>
+  </div>
+
+  <!-- PENDING POSTS (always) -->
+  <div class="card">
+    <h2><span id="pTitle">Scheduled posts</span><span><button class="link" id="refresh" style="margin-right:10px">Refresh</button><button class="link" id="selAll">Select all</button></span></h2>
+    <div id="pending"></div>
+    <div id="perr" style="color:var(--err);font-size:14px"></div>
+  </div>
+
+  <div id="bar"><button class="btn red" id="del">Delete</button></div>
+
+  <div id="modal"><div class="sheet">
+    <h2 style="font-size:16px;margin:0 0 4px">Change time</h2>
+    <div class="sub" id="mLabel" style="margin-bottom:10px"></div>
+    <div class="row">
+      <label>Date<input type="date" id="md"></label>
+      <label>Time<input type="time" id="mt"></label>
+    </div>
+    <div id="merr" style="color:var(--err);font-size:14px;min-height:20px;margin-top:6px"></div>
+    <button class="btn" id="msave" style="margin-top:4px">Save</button>
+    <button class="btn ghost" id="mcancel">Cancel</button>
+  </div></div>
+
+</main>
+<script>
+/* MINI_BOOT */
+const LBL = 'Scheduled posts';
+const pad = n => String(n).padStart(2, '0');
+const parse = s => { const [a, b] = s.split('T'), [y, m, d] = a.split('-').map(Number), [h, i] = b.split(':').map(Number); return Date.UTC(y, m - 1, d, h, i); };
+const fmt = ms => { const x = new Date(ms); return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}T${pad(x.getUTCHours())}:${pad(x.getUTCMinutes())}`; };
+const show = ms => new Date(ms).toLocaleString('en-GB', {weekday:'short', day:'2-digit', month:'short', hour:'numeric', minute:'2-digit', hour12:true, timeZone:'UTC'});
+const human = m => { const d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), i = m % 60; return [d && d + 'd', h && h + 'h', i && i + 'm'].filter(Boolean).join(' ') || '0m'; };
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+let n = 0, nowMs = 0, times = [], randGaps = [], busy = false, posts = [], sel = new Set(), editId = null;
+
+/* ---------- pending posts (view / edit / delete) ---------- */
+function toast(m) { const t = $('toast'); t.textContent = m; t.classList.remove('hide'); setTimeout(() => t.classList.add('hide'), 5000); }
+
+function renderPosts() {
+  sel = new Set([...sel].filter(id => posts.some(p => p.id === id)));
+  $('pTitle').textContent = `${LBL} (${posts.length})`;
+  $('selAll').classList.toggle('hide', !posts.length);
+  $('selAll').textContent = sel.size === posts.length && posts.length ? 'Clear' : 'Select all';
+  const box = $('pending');
+  if (!posts.length) { box.innerHTML = `<div class="empty">No posts are scheduled.</div>`; }
+  else box.innerHTML = posts.map(p => `
+    <div class="item">
+      <input type="checkbox" data-id="${p.id}" ${sel.has(p.id) ? 'checked' : ''}>
+      <div class="main"><div class="t">${show(parse(p.time))}</div><div class="l">${esc(p.label)}</div><div class="cd" data-t="${parse(p.time)}">⏳ …</div></div>
+      <button class="ed" data-edit="${p.id}">Edit</button>
+    </div>`).join('');
+  $('bar').style.display = sel.size ? 'block' : 'none';
+  $('del').textContent = `Delete ${sel.size} post${sel.size > 1 ? 's' : ''}`;
+  if (typeof tick === 'function') tick();
+}
+
+$('pending').addEventListener('change', e => {
+  const id = +e.target.dataset.id; if (!id) return;
+  e.target.checked ? sel.add(id) : sel.delete(id); renderPosts();
+});
+$('pending').addEventListener('click', e => {
+  const id = +e.target.dataset.edit; if (!id) return;
+  const p = posts.find(x => x.id === id); if (!p) return;
+  editId = id; $('mLabel').textContent = p.label;
+  [$('md').value, $('mt').value] = p.time.split('T'); $('merr').textContent = '';
+  $('modal').style.display = 'flex';
+});
+$('selAll').onclick = () => { sel = (sel.size === posts.length) ? new Set() : new Set(posts.map(p => p.id)); renderPosts(); };
+$('mcancel').onclick = () => { $('modal').style.display = 'none'; };
+$('modal').addEventListener('click', e => { if (e.target === $('modal')) $('modal').style.display = 'none'; });
+
+$('msave').onclick = async () => {
+  const v = $('md').value + 'T' + $('mt').value;
+  if (!$('md').value || !$('mt').value) { $('merr').textContent = 'Choose a date and time.'; return; }
+  if (parse(v) <= nowLocal()) { $('merr').textContent = 'Please choose a time in the future.'; return; }
+  $('msave').disabled = true;
+  try { posts = (await api('reschedule', {changes: [{id: editId, time: v}]})).posts; $('modal').style.display = 'none'; renderPosts(); toast('✅ Time updated'); }
+  catch (e) { $('merr').textContent = e.message; }
+  $('msave').disabled = false;
+};
+
+$('del').onclick = async () => {
+  const ids = [...sel]; if (!ids.length) return;
+  if (!confirm(`Delete ${ids.length} scheduled post${ids.length > 1 ? 's' : ''}?`)) return;
+  $('del').disabled = true; $('perr').textContent = '';
+  try { posts = (await api('delete', {ids})).posts; sel.clear(); renderPosts(); toast('🗑 Deleted'); }
+  catch (e) { $('perr').textContent = e.message; }
+  $('del').disabled = false;
+};
+
+/* ---------- live countdown ---------- */
+let t0 = Date.now();
+const nowLocal = () => nowMs + (Date.now() - t0);
+function left(ms) {
+  if (ms <= 0) return '🚀 Publishing…';
+  const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  const hh = pad(h), mm = pad(m), ss = pad(x);
+  return '⏳ ' + (d ? `${d}d ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`);
+}
+function tick() {
+  if (document.hidden) return;
+  document.querySelectorAll('.cd').forEach(el => {
+    const ms = +el.dataset.t - nowLocal();
+    el.textContent = left(ms); el.classList.toggle('soon', ms < 60000);
+  });
+}
+setInterval(tick, 1000);
+let refreshing = false;
+function syncClock(j) {
+  nowMs = parse(j.now) + (j.seconds || 0) * 1000;
+  t0 = Date.now();
+}
+function editing() {
+  return busy || $('modal').style.display === 'flex' || sel.size || $('del').disabled || $('msave').disabled;
+}
+async function refresh() {
+  if (!active || document.hidden || refreshing || editing()) return;
+  refreshing = true;
+  const before = posts;
+  try {
+    const j = await api('info', {});
+    if (editing() || before !== posts) return;
+    syncClock(j);
+    if (JSON.stringify(j.posts) !== JSON.stringify(posts)) { posts = j.posts; renderPosts(); }
+    $('perr').textContent = '';
+  } catch (e) { $('perr').textContent = e.message; }
+  finally { refreshing = false; }
+}
+setInterval(refresh, 30000);
+document.addEventListener('visibilitychange', refresh);
+window.addEventListener('online', refresh);
+$('refresh').onclick = refresh;
+
+/* ---------- new schedule form ---------- */
+function regen() {
+  const a = Math.max(1, +$('rmin').value || 1), b = Math.max(a, +$('rmax').value || a);
+  randGaps = Array.from({length: Math.max(0, n - 1)}, () => a + Math.floor(Math.random() * (b - a + 1)));
+}
+function gaps() {
+  if ($('rnd').checked) return randGaps;
+  const g = (+$('gh').value || 0) * 60 + (+$('gm').value || 0);
+  return Array(Math.max(0, n - 1)).fill(g);
+}
+function renderForm() {
+  $('err').textContent = '';
+  const cur = (+$('gh').value || 0) * 60 + (+$('gm').value || 0);
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', !$('rnd').checked && +c.dataset.m === cur));
+  let ok = true; times = [];
+  if (!$('d').value || !$('tm').value) ok = false;
+  else {
+    const g = gaps();
+    if (n > 1 && g.some(x => x < 1 || x > 10080)) { $('err').textContent = 'Gap must be between 1 minute and 7 days.'; ok = false; }
+    times = [parse($('d').value + 'T' + $('tm').value)];
+    g.forEach(x => times.push(times[times.length - 1] + x * 60000));
+    if (times[0] <= nowLocal()) { $('err').textContent = 'Please choose a time in the future.'; ok = false; }
+  }
+  $('plist').innerHTML = times.map((t, i) => `<li><b>Post ${i + 1}</b><span>${show(t)}</span></li>`).join('');
+  $('sum').textContent = times.length > 1
+    ? `${n} posts · ${human(Math.round((times[n - 1] - times[0]) / 60000))} from first to last`
+    : (times.length ? 'Your post will be published at this time.' : '');
+  $('go').textContent = `Schedule ${n} post${n > 1 ? 's' : ''}`;
+  $('go').disabled = !ok || busy;
+  return ok;
+}
+
+$('go').onclick = async () => {
+  if (busy || !renderForm()) return;
+  busy = true; $('go').disabled = true; $('go').textContent = 'Scheduling…';
+  try {
+    const j = await api('schedule', {times: times.map(fmt)});
+    posts = j.posts || posts; n = 0; $('newBox').classList.add('hide');
+    renderPosts(); toast(`✅ ${j.n} post${j.n > 1 ? 's' : ''} scheduled`);
+    feedback(); if (!j.posts) setTimeout(refresh, 500);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  } catch (e) { busy = false; if (n) renderForm(); $('err').textContent = e.message; }
+  finally { busy = false; }
+};
+
+function setupForm(nn) {
+  n = nn; $('newBox').classList.remove('hide');
+  $('newTitle').textContent = n > 1 ? `New schedule · ${n} posts` : 'New schedule · 1 post';
+  $('gapCard').classList.toggle('hide', n < 2);
+  const s = nowMs + 10 * 60000, start = s + (5 - new Date(s).getUTCMinutes() % 5) % 5 * 60000;
+  const f = fmt(start).split('T'); $('d').value = f[0]; $('d').min = fmt(nowMs).split('T')[0]; $('tm').value = f[1];
+  $('gh').value = 0; $('gm').value = 30; regen(); renderForm();
+  document.querySelectorAll('.quick').forEach(b => b.onclick = () => {
+    const start = Math.ceil(nowLocal() / 60000) * 60000 + Number(b.dataset.after) * 60000;
+    [$('d').value, $('tm').value] = fmt(start).split('T');
+    renderForm();
+  });
+  ['d', 'tm', 'gh', 'gm'].forEach(id => $(id).addEventListener('input', renderForm));
+  ['rmin', 'rmax'].forEach(id => $(id).addEventListener('input', () => { regen(); renderForm(); }));
+  $('rnd').addEventListener('change', () => { $('rndBox').classList.toggle('hide', !$('rnd').checked); $('fixed').classList.toggle('hide', $('rnd').checked); regen(); renderForm(); });
+  $('shuf').addEventListener('click', () => { regen(); renderForm(); });
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { const m = +c.dataset.m; $('gh').value = Math.floor(m / 60); $('gm').value = m % 60; renderForm(); }));
+}
+
+bootstrap('info', j => {
+  syncClock(j); posts = j.posts; $('tz').textContent = 'Timezone · ' + j.tz;
+  renderPosts();
+  if (j.n) setupForm(j.n);
+  else if (T) $('perr').textContent = 'Draft already scheduled or expired. Check the list or start a new post in chat.';
+});
+</script>
+</body>
+</html>

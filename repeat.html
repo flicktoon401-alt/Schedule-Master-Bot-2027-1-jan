@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Custom repeat</title>
+<script id="sdk" async src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<style>
+  :root{
+    --bg:var(--tg-theme-bg-color,#fff); --sec:var(--tg-theme-secondary-bg-color,#f1f3f5);
+    --tx:var(--tg-theme-text-color,#111); --hint:var(--tg-theme-hint-color,#8a8f98);
+    --btn:var(--tg-theme-button-color,#2481cc); --btntx:var(--tg-theme-button-text-color,#fff);
+    --err:#e5484d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:16px;background:var(--sec);color:var(--tx);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  h1{font-size:20px;margin:4px 0 2px}
+  .sub{color:var(--hint);font-size:13px;margin-bottom:14px}
+  .card{background:var(--bg);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--hint);margin:0 0 10px;font-weight:600}
+  .row{display:flex;gap:10px}
+  .row>label{flex:1;font-size:12px;color:var(--hint);text-align:center}
+  input[type=number]{width:100%;margin-top:4px;padding:12px 6px;font-size:22px;font-weight:600;text-align:center;border:1px solid transparent;
+    border-radius:10px;background:var(--sec);color:var(--tx);min-height:52px;font-variant-numeric:tabular-nums}
+  input:focus{outline:2px solid var(--btn)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:8px 13px;border-radius:20px;background:var(--sec);font-size:14px;border:0;color:var(--tx);cursor:pointer}
+  .chip.on{background:var(--btn);color:var(--btntx)}
+  .btn{width:100%;padding:14px;border:0;border-radius:12px;background:var(--btn);color:var(--btntx);font-size:16px;font-weight:600;margin-top:12px}
+  .btn:disabled{opacity:.5}
+  #sum{font-size:16px;font-weight:600}
+  #err{color:var(--err);font-size:14px;min-height:20px;margin:6px 2px 0}
+  #note{color:var(--hint);font-size:12px;margin-top:6px}
+  [hidden]{display:none!important} body{max-width:600px;margin:auto}
+  .row>label{min-width:0} input{min-width:0;max-width:100%}
+  #launch{margin-top:8vh;padding:22px;border-radius:20px}
+  #launch h1{font-size:21px;line-height:1.25;margin:10px 0}
+  #launch p{font-size:15px;margin:10px 0;line-height:1.55}
+  #launch small{color:var(--btn);font-size:12px;font-weight:700;letter-spacing:1.3px}
+  #help p{background:var(--sec);border-radius:12px;padding:12px}
+  #backChat,.quick{background:var(--sec);color:var(--tx)}
+  .quick{border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:600;flex:1}
+  .quick:active{background:var(--btn);color:var(--btntx)}
+  button{touch-action:manipulation;cursor:pointer}
+  .card{box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:var(--tg-theme-bg-color,#202b39);--sec:var(--tg-theme-secondary-bg-color,#121c26);--tx:var(--tg-theme-text-color,#f3f6fb);--hint:var(--tg-theme-hint-color,#a4b6c8)}}
+</style>
+</head>
+<body>
+  <section id="launch" class="card" role="status" aria-live="polite">
+    <small>SCHEDULE MASTER</small>
+    <h1 id="statusTitle">Connecting to Telegram…</h1>
+    <p id="status">Checking your session</p>
+    <div id="help" hidden><p>Tap <b>Type interval in chat</b> under Repeat and send a value like <b>30m</b>.</p></div>
+    <button id="retry" class="btn" hidden>Try again</button>
+    <button id="backChat" class="btn">Back to chat</button>
+  </section>
+  <main id="content" hidden>
+  <h1>⏱ Custom repeat</h1>
+  <div class="sub">Choose how often the post repeats after each publish.</div>
+
+  <div class="card">
+    <h2>Quick pick</h2>
+    <div class="chips">
+      <button class="chip" data-s="30">30 sec</button><button class="chip" data-s="60">1 min</button>
+      <button class="chip" data-s="300">5 min</button><button class="chip" data-s="900">15 min</button>
+      <button class="chip" data-s="1800">30 min</button><button class="chip" data-s="5400">1h 30m</button>
+      <button class="chip" data-s="10800">3 hr</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Interval</h2>
+    <div class="row">
+      <label>Hours<input type="number" id="h" min="0" max="2160" inputmode="numeric" value="0"></label>
+      <label>Minutes<input type="number" id="m" min="0" max="59" inputmode="numeric" value="30"></label>
+      <label>Seconds<input type="number" id="s" min="0" max="59" inputmode="numeric" value="0"></label>
+    </div>
+    <div id="err" role="alert"></div>
+  </div>
+
+  <div class="card">
+    <h2>Summary</h2>
+    <div id="sum"></div>
+    <div id="note">Minimum 10 seconds, maximum 90 days.</div>
+    <button class="btn" id="go">Save repeat</button>
+  </div>
+
+</main>
+<script>
+/* MINI_BOOT */
+const MIN = 10, MAX = 90 * 86400;
+let busy = false;
+
+const val = id => Math.max(0, Math.floor(+$(id).value || 0));
+const total = () => val('h') * 3600 + val('m') * 60 + val('s');
+function human(t) {
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return [h && h + 'h', m && m + 'm', s && s + 's'].filter(Boolean).join(' ') || '0s';
+}
+function render() {
+  const t = total(); let err = '';
+  if (['h','m','s'].some(id => !$(id).validity.valid)) err = 'Use whole numbers within the allowed range.';
+  else if (val('m') > 59 || val('s') > 59) err = 'Minutes and seconds must be 0 – 59.';
+  else if (t < MIN) err = 'Shortest interval is ' + MIN + ' seconds.';
+  else if (t > MAX) err = 'Longest interval is 90 days.';
+  $('err').textContent = err;
+  $('sum').textContent = err ? '—' : 'Repeats every ' + human(t);
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', +c.dataset.s === t));
+  $('go').disabled = !!err || busy;
+  return !err;
+}
+['h', 'm', 's'].forEach(id => $(id).addEventListener('input', render));
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  const t = +c.dataset.s; $('h').value = Math.floor(t / 3600); $('m').value = Math.floor(t % 3600 / 60); $('s').value = t % 60; render();
+}));
+
+$('go').onclick = async () => {
+  if (busy || !render()) return;
+  busy = true; $('go').disabled = true; $('go').textContent = 'Saving…';
+  try {
+    await api('repeat', {h:val('h'), m:val('m'), s:val('s')});
+    feedback();
+    $('go').textContent = 'Saved · Return to chat';
+    try { app().close(); } catch (_) {}
+  } catch (e) {
+    busy = false; render(); $('go').textContent = 'Save repeat'; $('err').textContent = e.message;
+  }
+};
+bootstrap('repeat-info', render);
+</script>
+</body>
+</html>
